@@ -28,6 +28,7 @@ GREETD_TARGET = Path("/usr/local/share/omarchy-touch-greeter")
 GESTURE_BINS = [
     "omarchy-touch-gestures-set",
     "omarchy-touch-paste-if-empty",
+    "omarchy-touch-terminal-paste",
     "restore-minimized-window",
     "restore-window-position",
     "snap-window-half",
@@ -243,9 +244,16 @@ def install_gestures(manifest: dict) -> None:
         install_file(PAYLOAD / "hypr" / rel, hypr_dir / rel, manifest)
 
     install_file(PAYLOAD / "touch-gestures.json", HOME / ".config/omarchy/touch-gestures.json", manifest)
+    install_file(
+        PAYLOAD / "systemd/omarchy-touch-terminal-paste.service",
+        HOME / ".config/systemd/user/omarchy-touch-terminal-paste.service",
+        manifest,
+    )
 
+    run(["systemctl", "--user", "daemon-reload"])
     run(["systemctl", "--user", "enable", "--now", "ydotool.service"])
-    log("✓ Installed Hyprgrass gestures, floating-window toggle, and ydotool service")
+    run(["systemctl", "--user", "enable", "--now", "omarchy-touch-terminal-paste.service"])
+    log("✓ Installed Hyprgrass gestures, floating-window toggle, terminal tap-paste, and ydotool service")
 
 
 def install_keyboard(manifest: dict) -> None:
@@ -423,6 +431,7 @@ def do_uninstall() -> int:
     # Stop background processes & services
     log("Stopping touch services...")
     run(["systemctl", "--user", "disable", "--now", "omarchy-auto-rotate.service"])
+    run(["systemctl", "--user", "disable", "--now", "omarchy-touch-terminal-paste.service"])
     run(["pkill", "-f", "watch-onscreen-keyboard"])
     run(["pkill", "-x", "wvkbd-mobintl"])
 

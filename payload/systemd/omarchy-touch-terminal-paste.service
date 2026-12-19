@@ -1,0 +1,12 @@
+[Unit]
+Description=Passive touchscreen double-tap / two-finger-tap paste for terminals
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/omarchy-touch-terminal-paste
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

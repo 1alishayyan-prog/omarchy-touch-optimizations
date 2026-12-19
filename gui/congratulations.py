@@ -30,6 +30,7 @@ GESTURE_SECTIONS = [
     (
         "1-Finger Long Press",
         [
+            ("1F Double-Tap (Terminal)", "Instant Terminal Paste", "Double-tap anywhere inside a terminal (foot, alacritty, kitty, ghostty) to paste the latest clipboard item."),
             ("1F Hold + Drag", "Select Text & Auto-Copy", "Press and hold inside a window, then drag to select text; releases and copies automatically."),
             ("1F Hold Still", "Open Quick Paste Menu", "Press and hold inside a terminal or text field to open your recent clipboard items."),
             ("1F Top Edge + Drag Down", "Float & Move Tiled Window", "Press and hold a tiled window's top edge and drag downward to float and move it."),

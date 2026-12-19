@@ -42,6 +42,7 @@ All recommended modules are enabled by default in the GUI installer; **Passwordl
 * **Smart Scrolling ↔ Floating Layout Toggle (`toggle-workspace-layout`):** Triggered via **3-finger swipe up**, `Super + L`, or the Workspaces widget. Switching to floating mode automatically un-fullscreens and floats all mapped windows on the active workspace so they are immediately touch-draggable.
 * **Touch-Sized Floating Titlebars (`workspace-modes.lua`):** Larger, finger-friendly titlebar controls for left-half snap, right-half snap, minimize to bar, and close.
 * **1-Finger Long-Press Text Selection & Quick Paste:** Long-press and drag inside any app or terminal to perform a virtual mouse drag (`ydotool`) that selects text and auto-copies on release; long-press and hold still to summon **Quick Paste**.
+* **Instant Terminal Touch Paste (`omarchy-touch-terminal-paste.service`):** Passive, non-grabbing touchscreen listener that detects **1-finger double-tap** or **2-finger tap** inside any terminal (`foot`, `alacritty`, `kitty`, `ghostty`) to paste the latest clipboard item with zero conflict with Hyprgrass swipes or pinches.
 * **Window Shelf & Scratchpad:** Minimize windows to the top bar (`touch-window-shelf`), restore them with a 2-finger swipe down on empty desktop space, park/retrieve windows with a 3-finger pinch, and recover off-screen floating windows with a 3-finger tap (`restore-window-position`).
 
 ### 2. On-Screen Keyboard (`wvkbd-mobintl`) & Smart Auto-Show
@@ -81,6 +82,7 @@ Every gesture can be toggled live from the **Touch Gestures (`󰟸`)** widget in
 | :--- | :--- |
 | **Bottom Corners Swipe Up** | Toggle On-Screen Keyboard |
 | **Bottom Center Swipe Up** | Reveal Favorites Dock |
+| **1F Double-Tap (Terminal)** | Instant paste latest clipboard into terminal (`omarchy-touch-terminal-paste`) |
 | **1F Long-Press + Drag** | Select text & auto-copy on release |
 | **1F Long-Press Hold** | Open Quick Paste clipboard menu |
 | **1F Top Edge + Drag Down** | Float & move a tiled window |
