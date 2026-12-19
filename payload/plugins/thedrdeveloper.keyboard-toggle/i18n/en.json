@@ -7,5 +7,6 @@
   "float": "Float left",
   "right": "Float right",
   "above": "Above",
-  "clipboard": "Quick clipboard"
+  "clipboard": "Quick clipboard",
+  "touchPasteTitle": "Touch Copy / Paste"
 }
