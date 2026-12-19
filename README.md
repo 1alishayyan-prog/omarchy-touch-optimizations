@@ -1,5 +1,7 @@
 # Omarchy Touch Optimizations
 
+> Made for the Omarchy touchscreen, 2-in-1, and Chromebook community by **thedrdeveloper**.
+
 A complete touchscreen, 2-in-1, and Chromebook optimization suite for [Omarchy Linux](https://omarchy.org/) — featuring a native **GTK4 / Libadwaita GUI installer**, **12 toggleable multi-finger gestures**, a **4-mode on-screen keyboard**, **custom bar toggles** (Keyboard, Dock, Gestures, Minimized Apps, Screenshot, Quick Paste), **auto-rotation**, a **`greetd` touch login keyboard**, and **one-click full rollback**.
 
 ---

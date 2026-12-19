@@ -77,7 +77,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         title_widget = Adw.WindowTitle(
             title="Omarchy Touch Optimizations",
-            subtitle="Touchscreen & Tablet Setup for Omarchy",
+            subtitle="Touchscreen & Tablet Setup for Omarchy — by thedrdeveloper",
         )
         header.set_title_widget(title_widget)
 

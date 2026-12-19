@@ -164,9 +164,9 @@ class CongratulationsWindow(Adw.ApplicationWindow):
         h1.set_wrap(True)
         h1.set_xalign(0)
         h2 = Gtk.Label(
-            label="Your touchscreen gestures, custom bar toggles, on-screen keyboard, and floating-window "
-            "controls are installed and active. You can reopen this guide anytime by running "
-            "omarchy-touch-guide."
+            label="Made for the Omarchy touch & tablet community by thedrdeveloper. Your touchscreen "
+            "gestures, custom bar toggles, on-screen keyboard, and floating-window controls are "
+            "installed and active. Reopen this guide anytime by running omarchy-touch-guide."
         )
         h2.set_wrap(True)
         h2.set_xalign(0)
