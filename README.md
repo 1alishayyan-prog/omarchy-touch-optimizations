@@ -35,6 +35,44 @@ All recommended modules are enabled by default in the GUI installer; **Passwordl
 
 ---
 
+## Detailed Feature Breakdown
+
+### 1. Touch Gestures & Floating Window Management
+* **12 Live-Toggleable Hyprgrass Gestures:** Powered by a custom `hyprgrass-touch-corners.so` plugin and stored in `~/.config/omarchy/touch-gestures.json` — turn any gesture on or off instantly from the top bar without editing config files.
+* **Smart Scrolling ↔ Floating Layout Toggle (`toggle-workspace-layout`):** Triggered via **3-finger swipe up**, `Super + L`, or the Workspaces widget. Switching to floating mode automatically un-fullscreens and floats all mapped windows on the active workspace so they are immediately touch-draggable.
+* **Touch-Sized Floating Titlebars (`workspace-modes.lua`):** Larger, finger-friendly titlebar controls for left-half snap, right-half snap, minimize to bar, and close.
+* **1-Finger Long-Press Text Selection & Quick Paste:** Long-press and drag inside any app or terminal to perform a virtual mouse drag (`ydotool`) that selects text and auto-copies on release; long-press and hold still to summon **Quick Paste**.
+* **Window Shelf & Scratchpad:** Minimize windows to the top bar (`touch-window-shelf`), restore them with a 2-finger swipe down on empty desktop space, park/retrieve windows with a 3-finger pinch, and recover off-screen floating windows with a 3-finger tap (`restore-window-position`).
+
+### 2. On-Screen Keyboard (`wvkbd-mobintl`) & Smart Auto-Show
+* **4 Instant Keyboard Layouts:** Switch live between **Full** (bottom-docked), **Float Left** (62% compact rounded), **Float Right**, and **Above** (top-floating) from the bar toggle.
+* **Automatic Window Dodging (`watch-onscreen-keyboard` & `onscreen-keyboard-window-transition`):** Watches Hyprland layer events so active windows shift smoothly out of the way when the keyboard opens and restore when it closes.
+* **Polkit Password Prompt Auto-Show:** Automatically reveals the on-screen keyboard whenever an `omarchy-polkit` authorization dialog pops up and hides it once dismissed.
+* **Bottom-Corner Edge Trigger:** Swipe up from the bottom-left or bottom-right corner at any time to toggle the keyboard.
+
+### 3. Custom Bar Toggles & Touch-Tuned Panels (`thedrdeveloper.*`)
+* **Touch Gestures Toggle (`thedrdeveloper.gestures`):** Interactive popup card listing all 12 gestures with live switches, active count badge, Reset Defaults, and quick `input.lua` editor access.
+* **Keyboard Toggle (`thedrdeveloper.keyboard-toggle`):** Show/Hide button, 2×2 layout switcher (Full / Float Left / Float Right / Above), and Quick Clipboard shortcut.
+* **Favorites Dock & App Grid (`thedrdeveloper.dock` & `thedrdeveloper.favorites-toggle`):** Touch-scrollable dock, Favorites reveal toggle, desktop launchers (`omarchy-desktop-pin`), and bottom-center edge swipe reveal.
+* **Minimized Apps Shelf (`thedrdeveloper.minimized-apps`):** Displays tap-friendly pills in the top bar for every minimized window so you can restore any app in one tap.
+* **Quick Paste Overlay (`thedrdeveloper.quick-paste`):** Touch-friendly recent clipboard history overlay (summoned via 1-finger hold, Keyboard menu, or `Super + Alt + V`).
+* **Screenshot Toggle (`thedrdeveloper.screenshot-toggle`):** Tap to choose fullscreen, region, or window capture.
+* **Touch-Tuned System Panels:** Enhanced `thedrdeveloper.bar`, `thedrdeveloper.workspaces`, `thedrdeveloper.monitor` (brightness, color temperature & manual rotation controls), `thedrdeveloper.network` (touch-friendly Wi-Fi list), `thedrdeveloper.power` (battery, power profile & live CPU/GPU/RAM telemetry via `omarchy-tablet-performance`), `thedrdeveloper.themes`, and `thedrdeveloper.settings`.
+
+### 4. Auto-Rotation & Touch Coordinate Alignment
+* **Accelerometer Daemon (`omarchy-auto-rotate.service`):** Reads built-in IIO accelerometer axes, filters tilt noise, rotates the internal display (`eDP-`/`LVDS-`/`DSI-`), and keeps `input:touchdevice:transform` synchronized so touch taps always match the screen orientation.
+* **Reload Alignment Hook:** Automatically re-aligns touchscreen coordinates on every Hyprland config reload.
+
+### 5. Keyboardless Login Options
+* **Touch Login Greeter (`greetd`) — Recommended (ON by default):** Installs a custom QML on-screen keyboard (`omarchy-touch-greeter`) for `greetd` while backing up `/etc/greetd/config.toml` to `/etc/greetd/config.toml.before-touch-keyboard`. Lets you sign in securely without attaching a hardware keyboard.
+* **Passwordless Login — Optional (OFF by default):** Available in the GUI installer for users who need automatic login / disk-encryption boot without a keyboard, with an inline explanation comparing it against the Touch Login Greeter.
+
+### 6. Non-Destructive Merging & One-Click Rollback
+* **Preserves Your Setup:** Merges touch widgets into your existing `~/.config/omarchy/shell.json` without wiping your clock cities, pinned apps, or idle settings.
+* **Complete Snapshot Backup:** Every modified file is backed up once to `~/.local/state/omarchy-touch/backup/` before any changes are written, and can be restored cleanly with one click from the Congratulations GUI or `omarchy-touch-installer --uninstall`.
+
+---
+
 ## Touch Gestures Reference
 
 Every gesture can be toggled live from the **Touch Gestures (`󰟸`)** widget in the top-left bar:
