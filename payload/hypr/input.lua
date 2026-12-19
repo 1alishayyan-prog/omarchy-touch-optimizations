@@ -93,9 +93,11 @@ if hl.plugin.hyprgrass then
     edgeKeyboard = true,
     edgeDock = true,
     longPressTools = true,
+    longPressPaste = true,
+    longPressDragCopy = true,
     twoFingerSnap = true,
     twoFingerMinimize = true,
-    twoFingerPaste = true,
+    twoFingerPaste = false,
     threeFingerClose = true,
     threeFingerLayout = true,
     threeFingerScroll = true,
@@ -182,7 +184,7 @@ if hl.plugin.hyprgrass then
             end
           end
         end
-        if not titlebar_drag and gestures_enabled.longPressTools then
+        if not titlebar_drag and (gestures_enabled.longPressDragCopy or gestures_enabled.longPressPaste) then
           local focused = hl.get_active_window()
           if focused and lx >= focused.at.x and ly >= focused.at.y
               and lx < focused.at.x + focused.size.x
@@ -221,7 +223,7 @@ if hl.plugin.hyprgrass then
         drag_select.cur_y = drag_select.cur_y + dy
         drag_select.dist = drag_select.dist + math.abs(dx) + math.abs(dy)
         if not drag_select.active then
-          if drag_select.dist >= 16 then
+          if gestures_enabled.longPressDragCopy and drag_select.dist >= 16 then
             drag_select.active = true
             local sx = math.floor(drag_select.start_x + 0.5)
             local sy = math.floor(drag_select.start_y + 0.5)
@@ -257,7 +259,7 @@ if hl.plugin.hyprgrass then
               send_universal_copy()
             end, { timeout = 80, type = "oneshot" })
           end
-        elseif not event.cancelled and not titlebar_drag and drag_select and drag_select.dist < 16 then
+        elseif not event.cancelled and not titlebar_drag and drag_select and drag_select.dist < 16 and gestures_enabled.longPressPaste then
           hl.exec_cmd("timeout 1.5 " .. os.getenv("HOME") .. "/.local/bin/omarchy-touch-paste-if-empty")
         end
         titlebar_drag = nil

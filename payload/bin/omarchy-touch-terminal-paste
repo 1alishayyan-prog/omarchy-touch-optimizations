@@ -28,6 +28,26 @@ ABS_MT_TRACKING_ID = 0x39
 
 EVENT_STRUCT = struct.Struct("llHHi")
 TERMINAL_CLASSES = {"foot", "alacritty", "kitty", "com.mitchellh.ghostty"}
+GESTURES_CONFIG = os.path.join(
+    os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+    "omarchy/touch-gestures.json",
+)
+
+
+def load_paste_modes():
+    double_tap = True
+    two_finger = True
+    try:
+        with open(GESTURES_CONFIG, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            if isinstance(data.get("terminalDoubleTapPaste"), bool):
+                double_tap = data["terminalDoubleTapPaste"]
+            if isinstance(data.get("terminalTwoFingerPaste"), bool):
+                two_finger = data["terminalTwoFingerPaste"]
+    except Exception:
+        pass
+    return double_tap, two_finger
 
 
 def find_touchscreen_device():
@@ -100,6 +120,10 @@ def paste_into_terminal():
 
 
 def run_loop(dev_path):
+    double_tap_enabled, two_finger_enabled = load_paste_modes()
+    if not double_tap_enabled and not two_finger_enabled:
+        time.sleep(3600)
+        return
     fd = os.open(dev_path, os.O_RDONLY)
     try:
         max_x = get_abs_max(fd, ABS_MT_POSITION_X)
@@ -137,10 +161,10 @@ def run_loop(dev_path):
                             finger = active.pop(cur_slot, None)
                             if not active and finger is not None:
                                 duration = ts - gesture_start
-                                if peak_fingers == 2 and duration <= 0.28 and max_drift <= 0.035:
+                                if two_finger_enabled and peak_fingers == 2 and duration <= 0.28 and max_drift <= 0.035:
                                     last_tap = None
                                     paste_into_terminal()
-                                elif peak_fingers == 1 and duration <= 0.24 and max_drift <= 0.025:
+                                elif double_tap_enabled and peak_fingers == 1 and duration <= 0.24 and max_drift <= 0.025:
                                     nx = (finger["x"] or 0) / max_x
                                     ny = (finger["y"] or 0) / max_y
                                     if last_tap is not None:

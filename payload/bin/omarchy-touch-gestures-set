@@ -8,9 +8,13 @@ DEFAULTS = {
     "edgeKeyboard": True,
     "edgeDock": True,
     "longPressTools": True,
+    "longPressPaste": True,
+    "longPressDragCopy": True,
+    "terminalDoubleTapPaste": True,
+    "terminalTwoFingerPaste": True,
     "twoFingerSnap": True,
     "twoFingerMinimize": True,
-    "twoFingerPaste": True,
+    "twoFingerPaste": False,
     "threeFingerClose": True,
     "threeFingerLayout": True,
     "threeFingerScroll": True,
@@ -36,10 +40,38 @@ def load():
     return data
 
 
+def apply_services(data):
+    subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    want_terminal_paste = bool(data.get("terminalDoubleTapPaste", True) or data.get("terminalTwoFingerPaste", True))
+    if want_terminal_paste:
+        subprocess.run(
+            ["systemctl", "--user", "restart", "omarchy-touch-terminal-paste.service"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    else:
+        subprocess.run(
+            ["systemctl", "--user", "stop", "omarchy-touch-terminal-paste.service"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
 def save(data):
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
     CONFIG.write_text(json.dumps(data, indent=2) + "\n")
-    subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    apply_services(data)
+
+
+def set_key(data, key, val):
+    data[key] = val
+    if key == "longPressTools":
+        data["longPressPaste"] = val
+        data["longPressDragCopy"] = val
+    elif key in ("longPressPaste", "longPressDragCopy"):
+        data["longPressTools"] = bool(data.get("longPressPaste", True) or data.get("longPressDragCopy", True))
 
 
 if len(sys.argv) == 2 and sys.argv[1] == "reset":
@@ -51,7 +83,7 @@ if len(sys.argv) == 3 and sys.argv[1] == "toggle":
     if key not in DEFAULTS:
         sys.exit(f"Unknown gesture key: {key}")
     data = load()
-    data[key] = not data[key]
+    set_key(data, key, not data[key])
     save(data)
     sys.exit(0)
 
@@ -60,7 +92,7 @@ if len(sys.argv) == 4 and sys.argv[1] == "set":
     if key not in DEFAULTS or val not in ("true", "false"):
         sys.exit("Usage: omarchy-touch-gestures-set set <key> true|false")
     data = load()
-    data[key] = val == "true"
+    set_key(data, key, val == "true")
     save(data)
     sys.exit(0)
 

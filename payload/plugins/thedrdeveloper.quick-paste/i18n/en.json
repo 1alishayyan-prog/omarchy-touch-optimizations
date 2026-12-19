@@ -2,5 +2,6 @@
   "paste": "Paste latest",
   "image": "Image",
   "history": "Full clipboard history",
-  "empty": "No recent clipboard items"
+  "empty": "No recent clipboard items",
+  "touchPasteTitle": "Touch Copy / Paste Controls"
 }
