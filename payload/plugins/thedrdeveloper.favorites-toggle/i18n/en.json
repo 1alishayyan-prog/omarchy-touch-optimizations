@@ -1,0 +1,9 @@
+{
+  "tooltip": "Dock options",
+  "title": "Dock",
+  "showHide": "Show / Hide Dock",
+  "position": "POSITION",
+  "left": "Left",
+  "bottom": "Bottom",
+  "right": "Right"
+}

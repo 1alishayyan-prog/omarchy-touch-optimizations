@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+mkdir -p "$state_dir"
+exec 9>"$state_dir/keyboard-window-watcher.lock"
+flock -n 9 || exit 0
+
+while [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} || ! -S ${XDG_RUNTIME_DIR:-/run/user/$UID}/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock ]]; do
+  sleep 0.5
+done
+
+socket="${XDG_RUNTIME_DIR:-/run/user/$UID}/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+while true; do
+  opened_for_auth=false
+  while IFS= read -r event; do
+    case "$event" in
+      openlayer\>\>omarchy-polkit)
+        if ! hyprctl -j layers | jq -e 'any(.. | objects; .namespace? == "wvkbd")' >/dev/null; then
+          if "$HOME/.local/bin/toggle-onscreen-keyboard" show; then opened_for_auth=true; fi
+        fi
+        ;;
+      closelayer\>\>omarchy-polkit)
+        if "$opened_for_auth"; then
+          opened_for_auth=false
+          "$HOME/.local/bin/toggle-onscreen-keyboard" hide
+        fi
+        ;;
+      openlayer\>\>wvkbd) "$HOME/.local/bin/onscreen-keyboard-window-transition" show ;;
+      closelayer\>\>wvkbd) "$HOME/.local/bin/onscreen-keyboard-window-transition" hide ;;
+    esac
+  done < <(socat -u "UNIX-CONNECT:$socket" - 9>&-)
+  sleep 1
+done

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source_dir="$HOME/.local/share/omarchy-touch-greeter"
+target=/usr/local/share/omarchy-touch-greeter
+config=/etc/greetd/config.toml
+temporary=$(mktemp)
+keyboard="$HOME/.local/bin/toggle-onscreen-keyboard"
+hide_keyboard=false
+cleanup() {
+  rm -f "$temporary"
+  if "$hide_keyboard"; then "$keyboard" hide; fi
+}
+trap cleanup EXIT
+grep -Fq '[initial_session]' "$config" || exit 1
+sed "s|/usr/share/omarchy/default/splash/greeter |$target/greeter |" "$config" > "$temporary"
+grep -Fq "$target/greeter " "$temporary"
+if ! hyprctl -j layers | jq -e 'any(.. | objects; .namespace? == "wvkbd")' >/dev/null; then
+  hide_keyboard=true
+  "$keyboard" show
+fi
+echo 'Authorize installing the greetd touch keyboard. This keeps automatic login enabled.'
+sudo -v
+sudo install -d -m 755 "$target/ui"
+sudo install -m 644 -t "$target/ui" "$source_dir"/ui/*.qml
+sudo install -m 644 "$source_dir/greeter.lua" "$target/greeter.lua"
+sudo install -m 755 "$source_dir/greeter" "$target/greeter"
+if ! test -e "$config.before-touch-keyboard"; then sudo cp -p "$config" "$config.before-touch-keyboard"; fi
+sudo install -m 644 "$temporary" "$config.touch-keyboard-new"
+sudo mv -f "$config.touch-keyboard-new" "$config"
+echo 'Installed. Automatic sign-in and passwordless disk boot stay enabled.'
+echo 'The next greetd daemon start will load the new greeter configuration.'

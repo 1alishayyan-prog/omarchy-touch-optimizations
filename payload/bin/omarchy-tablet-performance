@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+import ctypes
+import glob
+import json
+import os
+from pathlib import Path
+import platform
+import struct
+import time
+
+CPU = Path("/sys/devices/system/cpu")
+I915 = Path("/sys/bus/event_source/devices/i915")
+GT = next(Path("/sys/class/drm").glob("card*/gt/gt0"), None)
+GIB = 1024 * 1024
+
+
+def number(path):
+    try:
+        return int(Path(path).read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def readings(pattern):
+    return [value for path in glob.glob(pattern) if (value := number(path)) is not None]
+
+
+def cpu_temperature():
+    for name in Path("/sys/class/hwmon").glob("*/name"):
+        if name.read_text().strip() == "coretemp":
+            for label in name.parent.glob("temp*_label"):
+                if label.read_text().strip().startswith("Package"):
+                    value = number(label.with_name(label.name.replace("_label", "_input")))
+                    return value / 1000 if value is not None else None
+    return None
+
+
+def memory():
+    with open("/proc/meminfo") as source:
+        info = {line.split(":")[0]: int(line.split()[1]) for line in source
+                if line.startswith(("MemTotal:", "MemAvailable:"))}
+    return (info["MemTotal"] - info["MemAvailable"]) / GIB, info["MemTotal"] / GIB
+
+
+def cpu_time():
+    with open("/proc/stat") as source:
+        fields = [int(field) for field in source.readline().split()[1:9]]
+    return sum(fields), fields[3] + fields[4]
+
+
+def open_gpu_counter():
+    if platform.machine() != "x86_64":
+        return None
+    try:
+        counter = int((I915 / "events/rcs0-busy").read_text().strip().split("=")[1], 0)
+        event_type = number(I915 / "type")
+        if event_type is None:
+            return None
+        # PERF_FLAG_FD_CLOEXEC, with the i915 render engine's busy-nanoseconds event.
+        attr = ctypes.create_string_buffer(128)
+        struct.pack_into("=IIQ", attr, 0, event_type, len(attr), counter)
+        fd = ctypes.CDLL(None, use_errno=True).syscall(298, ctypes.byref(attr), -1, 0, -1, 8)
+        return fd if fd >= 0 else None
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def sample(fd):
+    throttle = number(CPU / "cpu0/thermal_throttle/package_throttle_count")
+    try:
+        busy = struct.unpack("=Q", os.read(fd, 8))[0] if fd is not None else None
+    except (OSError, struct.error):
+        busy = None
+    return cpu_time(), throttle, busy, number(GT / "rc6_residency_ms") if GT else None, time.monotonic()
+
+
+def percentage(value):
+    return round(max(0, min(100, value)))
+
+
+def watch():
+    fd = open_gpu_counter()
+    previous = sample(fd)
+    while True:
+        time.sleep(1)
+        current = sample(fd)
+        (total, idle), throttle, busy, gpu_idle, now = current
+        (old_total, old_idle), old_throttle, old_busy, old_gpu_idle, then = previous
+        elapsed = now - then
+        used, ram_total = memory()
+        clocks = readings("/sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq")
+        temp = cpu_temperature()
+        data = {
+            "ramUsed": round(used, 1), "ramTotal": round(ram_total, 1),
+            "cpu": percentage(100 * (1 - (idle - old_idle) / max(1, total - old_total))),
+            "cpuSpeed": round(max(clocks) / 1000000, 2) if clocks else None,
+            "cpuTemp": round(temp) if temp is not None else None,
+            "cpuThrottle": throttle is not None and old_throttle is not None and throttle > old_throttle,
+            "cpuThrottleAvailable": throttle is not None,
+            "gpuSpeed": number(GT / "rps_act_freq_mhz") if GT else None,
+            "gpu": percentage((busy - old_busy) / (elapsed * 10000000)) if busy is not None and old_busy is not None else None,
+            "gpuAwake": percentage(100 * (1 - (gpu_idle - old_gpu_idle) / (elapsed * 1000))) if gpu_idle is not None and old_gpu_idle is not None and gpu_idle >= old_gpu_idle else None
+        }
+        print(json.dumps(data), flush=True)
+        previous = current
+
+
+if __name__ == "__main__":
+    watch()

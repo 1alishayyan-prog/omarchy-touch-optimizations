@@ -1,0 +1,14 @@
+{
+  "edgeKeyboard": true,
+  "edgeDock": true,
+  "longPressTools": true,
+  "twoFingerSnap": true,
+  "twoFingerMinimize": true,
+  "twoFingerPaste": false,
+  "threeFingerClose": true,
+  "threeFingerLayout": true,
+  "threeFingerScroll": true,
+  "threeFingerPinch": true,
+  "fourFingerDesktop": true,
+  "fourFingerScreenshot": true
+}

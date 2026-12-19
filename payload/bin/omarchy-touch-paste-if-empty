@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+from collections import deque
+import json
+import subprocess
+
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi, GLib
+
+
+def active_window_is_terminal():
+    try:
+        out = subprocess.check_output(["hyprctl", "-j", "activewindow"], text=True, timeout=0.5)
+        win = json.loads(out)
+        tags = win.get("tags") or []
+        return any(str(t).rstrip("*") == "terminal" for t in tags)
+    except Exception:
+        return False
+
+
+def focused_editable_field():
+    Atspi.init()
+    Atspi.set_timeout(125, 350)
+    desktop = Atspi.get_desktop(0)
+    if desktop is None:
+        return False
+
+    for app_index in range(desktop.get_child_count()):
+        app = desktop.get_child_at_index(app_index)
+        if not app:
+            continue
+        for window_index in range(app.get_child_count()):
+            window = app.get_child_at_index(window_index)
+            if not window or not window.get_state_set().contains(Atspi.StateType.ACTIVE):
+                continue
+            pending = deque([window])
+            for _ in range(450):
+                if not pending:
+                    break
+                item = pending.popleft()
+                if not item:
+                    continue
+                states = item.get_state_set()
+                if states.contains(Atspi.StateType.FOCUSED) and states.contains(Atspi.StateType.EDITABLE):
+                    if item.get_role() == Atspi.Role.PASSWORD_TEXT:
+                        return False
+                    return True
+                pending.extend(item.get_child_at_index(i) for i in range(min(item.get_child_count(), 80)))
+    return False
+
+
+if __name__ == "__main__":
+    try:
+        if active_window_is_terminal() or focused_editable_field():
+            subprocess.run(["omarchy-shell", "shell", "summon", "thedrdeveloper.quick-paste"], check=False)
+    except GLib.Error:
+        pass

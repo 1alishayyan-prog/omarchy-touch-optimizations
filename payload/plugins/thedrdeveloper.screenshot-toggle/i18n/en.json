@@ -1,0 +1,11 @@
+{
+  "tooltip": "Screenshot & capture",
+  "title": "Screenshot",
+  "saveCopySection": "SAVE & COPY",
+  "copyOnlySection": "COPY ONLY",
+  "region": "Select area",
+  "fullscreen": "Full screen",
+  "copy_region": "Copy area",
+  "copy_fullscreen": "Copy screen",
+  "copy_text": "Extract text (OCR)"
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Automatic rotation for the built-in touchscreen
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+ExecStart=%h/.local/bin/omarchy-auto-rotate
+Restart=on-failure
+RestartSec=3s
+
+[Install]
+WantedBy=graphical-session.target

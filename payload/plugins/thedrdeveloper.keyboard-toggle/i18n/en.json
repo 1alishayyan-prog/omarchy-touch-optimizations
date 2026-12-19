@@ -1,0 +1,11 @@
+{
+  "tooltip": "On-screen keyboard",
+  "title": "Keyboard",
+  "showHide": "Show / Hide",
+  "layout": "LAYOUT",
+  "full": "Full",
+  "float": "Float left",
+  "right": "Float right",
+  "above": "Above",
+  "clipboard": "Quick clipboard"
+}

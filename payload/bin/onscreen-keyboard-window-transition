@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+action=${1:-}
+state_file="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/keyboard-window-position.json"
+mkdir -p "$(dirname "$state_file")"
+
+# Snapped windows use the same placement for gestures and keyboard changes.
+sleep 0.08
+"$HOME/.local/bin/snap-window-half" reflow
+
+if [[ $action == show ]]; then
+  [[ ! -s $state_file ]] || exit 0
+  active=$(hyprctl activewindow -j)
+  address=$(jq -r '.address // empty' <<<"$active")
+  monitor_id=$(jq -r '.monitor // empty' <<<"$active")
+  if jq -e 'any(.tags[]?; startswith("touch-snap-"))' <<<"$active" >/dev/null; then
+    exit 0
+  fi
+  floating=$(jq -r '.floating // false' <<<"$active")
+  fullscreen=$(jq -r '.fullscreen // 0' <<<"$active")
+  [[ $address =~ ^0x[0-9a-fA-F]+$ && $monitor_id =~ ^[0-9]+$ && $floating == true && $fullscreen == 0 ]] || exit 0
+
+  position=$(hyprctl -j monitors | jq -r --argjson id "$monitor_id" '
+    .[] | select(.id == $id) |
+    (.scale // 1) as $scale |
+    (.reserved // [0,0,0,0]) as $r |
+    (56) as $titlebar |
+    16 as $gap |
+    (.y + $r[1] + $gap | floor) as $frame_top |
+    (.y + (.height / $scale) - $r[3] - $gap | floor) as $screen_bottom |
+    ($frame_top + $titlebar | floor) as $min_y |
+    ($screen_bottom - $min_y | floor) as $max_height |
+    [($frame_top), $screen_bottom, $min_y, $max_height, .name] | @tsv
+  ')
+  read -r frame_top screen_bottom min_y max_height monitor_name <<<"$position"
+
+  # Nonexclusive floating presets do not change Hyprland's reserved area.
+  # Read the actual layer surface so the active window can avoid a keyboard
+  # docked at the top or bottom edge as well.
+  keyboard_bounds=$(hyprctl -j layers | jq -r --arg monitor "$monitor_name" '
+    .[$monitor].levels // {} | [.. | objects | select(.namespace? == "wvkbd")]
+    | first // empty | [.x,.y,.w,.h] | @tsv
+  ')
+  keyboard_top=""
+  keyboard_bottom=""
+  if [[ -n $keyboard_bounds ]]; then
+    read -r keyboard_x keyboard_y keyboard_w keyboard_h <<<"$keyboard_bounds"
+    keyboard_top=$keyboard_y
+    keyboard_bottom=$((keyboard_y + keyboard_h))
+  fi
+
+  original_y=$(jq -r '.at[1]' <<<"$active")
+  original_height=$(jq -r '.size[1]' <<<"$active")
+  if [[ -n $keyboard_top ]]; then
+    if (( keyboard_top < original_y )); then
+      min_y=$((keyboard_bottom + 16 + 56))
+    else
+      keyboard_max_height=$((keyboard_top - min_y - 16))
+      (( keyboard_max_height < max_height )) && max_height=$keyboard_max_height
+    fi
+  fi
+  (( max_height < 1 )) && max_height=1
+  temporary_height=$(( original_height < max_height ? original_height : max_height ))
+  desired_y=$(( original_y - 120 ))
+  if [[ -n $keyboard_top ]]; then
+    if (( keyboard_top < original_y )); then
+      # Keyboard above the window: move the window below it.
+      desired_y=$((keyboard_bottom + 16 + 56))
+    else
+      # Keyboard below the window: keep the window above it where possible.
+      keyboard_limit=$((keyboard_top - temporary_height - 16))
+      (( desired_y > keyboard_limit )) && desired_y=$keyboard_limit
+    fi
+  fi
+  (( desired_y < min_y )) && desired_y=$min_y
+  max_y=$(( screen_bottom - temporary_height ))
+  (( desired_y > max_y )) && desired_y=$max_y
+  temporary_x=$(jq -r '.at[0]' <<<"$active")
+  temporary_width=$(jq -r '.size[0]' <<<"$active")
+
+  jq -n \
+    --arg address "$address" \
+    --argjson originalAt "$(jq -c '.at' <<<"$active")" \
+    --argjson originalSize "$(jq -c '.size' <<<"$active")" \
+    --argjson temporaryAt "[$temporary_x,$desired_y]" \
+    --argjson temporarySize "[$temporary_width,$temporary_height]" \
+    '{address:$address, originalAt:$originalAt, originalSize:$originalSize, temporaryAt:$temporaryAt, temporarySize:$temporarySize}' >"$state_file"
+
+  hyprctl dispatch "hl.dsp.window.resize({ x = $temporary_width, y = $temporary_height, relative = false, window = \"address:$address\" })" >/dev/null
+  hyprctl dispatch "hl.dsp.window.move({ x = $temporary_x, y = $desired_y, relative = false, window = \"address:$address\" })" >/dev/null
+  # Hyprland can make a second size adjustment after the exclusive keyboard
+  # layer changes the usable area. Save the settled geometry so hide can tell
+  # that compositor adjustment from a deliberate drag or resize by the user.
+  sleep 0.18
+  settled=$(hyprctl -j clients | jq -c --arg address "$address" 'first(.[] | select(.address == $address)) // empty')
+  if [[ -n $settled ]]; then
+    jq --argjson temporaryAt "$(jq -c '.at' <<<"$settled")" \
+      --argjson temporarySize "$(jq -c '.size' <<<"$settled")" \
+      '.temporaryAt = $temporaryAt | .temporarySize = $temporarySize' \
+      "$state_file" >"$state_file.tmp"
+    mv "$state_file.tmp" "$state_file"
+  fi
+elif [[ $action == hide ]]; then
+  [[ -s $state_file ]] || exit 0
+  saved=$(cat "$state_file")
+  rm -f "$state_file"
+  address=$(jq -r '.address' <<<"$saved")
+  current=$(hyprctl -j clients | jq -c --arg address "$address" 'first(.[] | select(.address == $address)) // empty')
+  [[ -n $current ]] || exit 0
+
+  # Return the window only if the user has not moved or resized it while typing.
+  current_at=$(jq -c '.at' <<<"$current")
+  current_size=$(jq -c '.size' <<<"$current")
+  temp_at=$(jq -c '.temporaryAt' <<<"$saved")
+  temp_size=$(jq -c '.temporarySize' <<<"$saved")
+  [[ $current_at == "$temp_at" && $current_size == "$temp_size" ]] || exit 0
+
+  original_at=$(jq -r '.originalAt[0],.originalAt[1]' <<<"$saved")
+  original_size=$(jq -r '.originalSize[0],.originalSize[1]' <<<"$saved")
+  read -r old_x old_y <<<"$(paste -sd' ' <<<"$original_at")"
+  read -r old_w old_h <<<"$(paste -sd' ' <<<"$original_size")"
+  hyprctl dispatch "hl.dsp.window.resize({ x = $old_w, y = $old_h, relative = false, window = \"address:$address\" })" >/dev/null
+  hyprctl dispatch "hl.dsp.window.move({ x = $old_x, y = $old_y, relative = false, window = \"address:$address\" })" >/dev/null
+else
+  echo "Usage: onscreen-keyboard-window-transition show|hide" >&2
+  exit 2
+fi

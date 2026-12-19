@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+current=$(omarchy hyprland workspace layout current)
+if [[ $current == scrolling ]]; then
+  omarchy hyprland workspace layout toggle floating
+  ws_id=$(hyprctl -j activeworkspace | jq -r '.id // empty')
+  if [[ -n $ws_id ]]; then
+    while read -r addr; do
+      [[ -n $addr ]] || continue
+      hyprctl dispatch "hl.dsp.window.fullscreen({ action = \"off\", window = \"address:$addr\" })" >/dev/null 2>&1 || true
+      hyprctl dispatch "hl.dsp.window.float({ action = \"on\", window = \"address:$addr\" })" >/dev/null 2>&1 || true
+    done < <(hyprctl -j clients | jq -r --argjson ws "$ws_id" '.[] | select(.mapped and .workspace.id == $ws and (.fullscreen != 0 or .floating == false)) | .address')
+  fi
+else
+  exec omarchy hyprland workspace layout toggle scrolling
+fi

@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+import argparse
+import fcntl
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+
+GAP = 12
+TITLEBAR = 56
+TAG_PREFIX = "touch-snap-"
+QUADRANTS = ("top-left", "top-right", "bottom-left", "bottom-right")
+
+
+def query(resource):
+    return json.loads(subprocess.check_output(["hyprctl", "-j", resource], text=True))
+
+
+def dispatch(expression):
+    result = subprocess.check_output(["hyprctl", "dispatch", expression], text=True)
+    if result.strip() != "ok":
+        raise RuntimeError(result.strip())
+
+
+def intersects(first, second):
+    x, y, w, h = first
+    ox, oy, ow, oh = second
+    return min(x + w, ox + ow) > max(x, ox) and min(y + h, oy + oh) > max(y, oy)
+
+
+def frame(window):
+    x, y = window["at"]
+    width, height = window["size"]
+    title = TITLEBAR if "omarchy-titlebar" in tags(window) else 0
+    return x, y - title, width, height + title
+
+
+def tags(window):
+    return [tag.rstrip("*") for tag in window.get("tags", [])]
+
+
+def slot_of(window):
+    return next((tag[len(TAG_PREFIX):] for tag in tags(window)
+                 if tag.startswith(TAG_PREFIX)), None)
+
+
+def slots_for(monitor, layers):
+    left, top = monitor["x"], monitor["y"]
+    width, height = (math.floor(monitor[key] / monitor["scale"]) for key in ("width", "height"))
+    if monitor["transform"] % 2:
+        width, height = height, width
+    reserve_left, reserve_top, reserve_right, reserve_bottom = monitor["reserved"]
+    usable_top = top + reserve_top
+    usable_bottom = top + height - reserve_bottom
+
+    for group in layers.get(monitor["name"], {}).get("levels", {}).values():
+        for layer in group:
+            name = layer["namespace"]
+            if name in ("omarchy-bar", "wvkbd") and layer["y"] <= top + GAP:
+                usable_top = max(usable_top, layer["y"] + layer["h"])
+            if name == "wvkbd" and layer["y"] + layer["h"] >= top + height - GAP:
+                usable_bottom = min(usable_bottom, layer["y"])
+
+    x = left + reserve_left + GAP
+    y = usable_top + GAP
+    width -= reserve_left + reserve_right + 2 * GAP
+    height = usable_bottom - usable_top - 2 * GAP
+    half_width = (width - GAP) // 2
+    half_height = (height - GAP) // 2
+    right = x + half_width + GAP
+    bottom = y + half_height + GAP
+    return {
+        "left": (x, y, half_width, height),
+        "right": (right, y, half_width, height),
+        "top-left": (x, y, half_width, half_height),
+        "top-right": (right, y, half_width, half_height),
+        "bottom-left": (x, bottom, half_width, half_height),
+        "bottom-right": (right, bottom, half_width, half_height),
+    }
+
+
+def place(window, slot, area):
+    x, y, w, h = area
+    if w <= 0 or h <= TITLEBAR:
+        return
+    target = f'window = "address:{window["address"]}"'
+    if window["fullscreen"]:
+        dispatch(f'hl.dsp.window.fullscreen({{ action = "off", {target} }})')
+    if not window["floating"]:
+        dispatch(f'hl.dsp.window.float({{ action = "on", {target} }})')
+        window = next(
+            (item for item in query("clients") if item["address"] == window["address"]), window
+        )
+    decoration = TITLEBAR if "omarchy-titlebar" in tags(window) else 0
+    dispatch(f'hl.dsp.window.resize({{ x = {w}, y = {h - decoration}, relative = false, {target} }})')
+    if slot.endswith("right"):
+        import time
+        time.sleep(0.20)
+        actual = next((item for item in query("clients") if item["address"] == window["address"]), window)
+        x -= max(0, actual["size"][0] - w)
+    dispatch(f'hl.dsp.window.move({{ x = {x}, y = {y + decoration}, relative = false, {target} }})')
+    old_slot = slot_of(window)
+    if old_slot != slot:
+        if old_slot:
+            dispatch(f'hl.dsp.window.tag({{ tag = "-{TAG_PREFIX}{old_slot}", {target} }})')
+        dispatch(f'hl.dsp.window.tag({{ tag = "+{TAG_PREFIX}{slot}", {target} }})')
+
+
+def occupied(window, clients, area):
+    return any(other["address"] != window["address"] and other["mapped"]
+               and other["workspace"].get("id") == window["workspace"]["id"]
+               and other["monitor"] == window["monitor"] and intersects(area, frame(other))
+               for other in clients)
+
+
+def move_desktop(direction, original):
+    workspace = query("activeworkspace").get("id", 0)
+    if workspace != original:
+        return
+    destination = workspace + (1 if direction == "left" else -1)
+    if destination >= 1:
+        dispatch(f'hl.dsp.focus({{ workspace = "{destination}" }})')
+
+
+def scroll_focus(direction):
+    workspace = query("activeworkspace")
+    if workspace.get("tiledLayout") != "scrolling":
+        subprocess.run(["omarchy", "hyprland", "workspace", "layout", "toggle", "scrolling"], check=True)
+        return
+    windows = [window for window in query("clients")
+               if window.get("mapped") and window.get("workspace", {}).get("id") == workspace.get("id")]
+    windows.sort(key=lambda window: (window.get("at", [0, 0])[0], window.get("at", [0, 0])[1]))
+    if len(windows) < 2:
+        return
+
+    active = query("activewindow").get("address")
+    index = next((i for i, window in enumerate(windows) if window.get("address") == active), -1)
+    if direction == "left":
+        target = windows[(index + 1) % len(windows)]
+    else:
+        target = windows[(index - 1) % len(windows)]
+    dispatch(f'hl.dsp.focus({{ window = "address:{target["address"]}" }})')
+
+
+def eligible(window):
+    return window and window["mapped"] and window["workspace"].get("id", -1) > 0
+
+
+def handle(args):
+    clients = query("clients")
+    monitors = {monitor["id"]: monitor for monitor in query("monitors")}
+    layers = query("layers")
+    areas = {key: slots_for(monitor, layers) for key, monitor in monitors.items()}
+    if args.direction == "reflow":
+        for window in clients:
+            slot = slot_of(window)
+            slots = areas.get(window["monitor"], {})
+            if eligible(window) and window["floating"] and not window["fullscreen"] and slot in slots:
+                place(window, slot, slots[slot])
+        return
+
+    address = args.address if args.address is not None else query("activewindow").get("address")
+    window = next((item for item in clients if item["address"] == address), None)
+    direction = args.direction
+    horizontal = direction in ("left", "right")
+    gesture = args.origin is not None
+    if not eligible(window) or window["monitor"] not in areas:
+        return
+    if gesture and window["workspace"]["id"] != args.workspace:
+        return
+    slots = areas[window["monitor"]]
+    current_slot = slot_of(window)
+    if gesture and window["floating"] and not window["fullscreen"]:
+        geometry = frame(window)
+        if not current_slot:
+            current_slot = next((slot for slot in QUADRANTS
+                                 if all(abs(a - b) <= GAP for a, b in zip(geometry, slots[slot]))), None)
+        if current_slot in QUADRANTS and move_quadrant(window, clients, slots, current_slot, direction, args.origin):
+            return
+
+    if horizontal:
+        if gesture:
+            scroll_focus(direction)
+        else:
+            place(window, direction, slots[direction])
+        return
+
+    row = {"up": "top", "down": "bottom"}.get(direction, direction)
+    for column in ("right", "left"):
+        slot = f"{row}-{column}"
+        if not occupied(window, clients, slots[slot]):
+            place(window, slot, slots[slot])
+            return
+    subprocess.run(["notify-send", "-e", "-t", "1800", f"{row.capitalize()} row is full"], check=False)
+
+
+def move_quadrant(window, clients, slots, current_slot, direction, origin):
+    x, y, w, h = frame(window)
+    touch_x, touch_y = origin
+    target_x, target_y, _, _ = slots[current_slot]
+    inside = x <= touch_x < x + w and y <= touch_y < y + h
+    if not inside or abs(x - target_x) > GAP or abs(y - target_y) > GAP:
+        return False
+    row, column = current_slot.split("-")
+    if direction in ("left", "right"):
+        destination = f"{row}-{direction}"
+    else:
+        destination = f"{'top' if direction == 'up' else 'bottom'}-{column}"
+    if destination != current_slot:
+        if occupied(window, clients, slots[destination]):
+            subprocess.run(["notify-send", "-e", "-t", "1800", "Quadrant is occupied"], check=False)
+        else:
+            place(window, destination, slots[destination])
+    return True
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("direction", choices=("left", "right", "top", "bottom", "up", "down", "reflow"))
+    parser.add_argument("address", nargs="?")
+    parser.add_argument("--origin", nargs=2, type=float)
+    parser.add_argument("--workspace", type=int)
+    args = parser.parse_args()
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    with (runtime / "omarchy-touch-snap.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        handle(args)

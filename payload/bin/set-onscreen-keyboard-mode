@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode=${1:-}
+[[ $mode == full || $mode == float-left || $mode == float-right || $mode == above ]] || {
+  echo "Usage: set-onscreen-keyboard-mode full|float-left|float-right|above" >&2
+  exit 2
+}
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+mkdir -p "$state_dir"
+printf '%s\n' "$mode" > "$state_dir/onscreen-keyboard-mode"
+
+if pgrep -x wvkbd-mobintl >/dev/null; then
+  pkill -TERM -x wvkbd-mobintl
+  for _ in {1..30}; do
+    pgrep -x wvkbd-mobintl >/dev/null || break
+    sleep 0.1
+  done
+fi
+
+case "$mode" in
+  full) exec uwsm-app -- wvkbd-mobintl -l full,special --landscape-layers full,special --auto -L 360 --dock full ;;
+  float-left) exec uwsm-app -- wvkbd-mobintl -l full,special --landscape-layers full,special --auto -L 240 --dock left --ratio 0.62 --corner-radius 16 --non-exclusive ;;
+  float-right) exec uwsm-app -- wvkbd-mobintl -l full,special --landscape-layers full,special --auto -L 240 --dock right --ratio 0.62 --corner-radius 16 --non-exclusive ;;
+  above) exec uwsm-app -- wvkbd-mobintl -l full,special --landscape-layers full,special --auto -L 240 --dock left --ratio 0.62 --corner-radius 16 --non-exclusive --position top ;;
+esac

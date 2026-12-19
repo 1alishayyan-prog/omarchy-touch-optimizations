@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "thedrdeveloper.gestures",
+  "name": "Touch Gestures",
+  "version": "1.0.0",
+  "author": "thedrdeveloper",
+  "description": "Enable, disable, or reconfigure Hyprgrass touch gestures",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Touch Gestures",
+    "description": "Enable, disable, or reconfigure touch gestures",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}

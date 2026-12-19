@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "thedrdeveloper.favorites-toggle",
+  "name": "Favorites",
+  "version": "1.0.0",
+  "author": "thedrdeveloper",
+  "description": "Show or hide the Favorites dock",
+  "kinds": ["bar-widget"],
+  "entryPoints": {"barWidget": "BarWidget.qml"},
+  "barWidget": {
+    "displayName": "Favorites",
+    "description": "Show or hide the Favorites dock",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

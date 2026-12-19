@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "thedrdeveloper.themes",
+  "name": "Themes",
+  "version": "1.0.0",
+  "author": "thedrdeveloper",
+  "description": "Themes",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Themes",
+    "description": "Themes",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}

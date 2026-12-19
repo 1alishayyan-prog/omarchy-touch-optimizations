@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "thedrdeveloper.keyboard-toggle",
+  "name": "On-screen Keyboard Toggle",
+  "version": "1.0.0",
+  "author": "thedrdeveloper",
+  "description": "Toggle the Wayland on-screen keyboard from the bar",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "On-screen keyboard",
+    "description": "Toggle the on-screen keyboard",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

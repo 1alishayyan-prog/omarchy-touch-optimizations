@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if pgrep -x wvkbd-mobintl >/dev/null; then
+  exit 0
+fi
+
+mode_file="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/onscreen-keyboard-mode"
+mode=$(cat "$mode_file" 2>/dev/null || printf full)
+case $mode in
+  full|float-left|float-right|above) exec "$HOME/.local/bin/set-onscreen-keyboard-mode" "$mode" ;;
+  *) exec "$HOME/.local/bin/set-onscreen-keyboard-mode" full ;;
+esac

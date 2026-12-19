@@ -1,0 +1,12 @@
+{
+  "performance": "Live performance",
+  "ram": "RAM",
+  "cpu": "CPU",
+  "gpu": "GPU",
+  "awaiting": "Sampling\u2026",
+  "unknown": "Unavailable",
+  "throttling": "CPU thermal throttling detected",
+  "noThrottle": "No CPU thermal throttling detected",
+  "gpuAwake": "%1% awake",
+  "gpuBusy": "%1% render busy"
+}

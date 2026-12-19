@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+
+def read_acceleration(sensor):
+    scale = float((sensor / "in_accel_scale").read_text())
+    offset_file = sensor / "in_accel_offset"
+    offset = float(offset_file.read_text()) if offset_file.exists() else 0
+    return [(float((sensor / f"in_accel_{axis}_raw").read_text()) + offset) * scale
+            for axis in "xyz"]
+
+
+def screen_rotation(x, y, z):
+    dominant = max(abs(x), abs(y))
+    if dominant < 5 or dominant < 1.35 * min(abs(x), abs(y)) or abs(z) > 8.5:
+        return None
+    if not 6.5 <= math.sqrt(x*x + y*y + z*z) <= 13:
+        return None
+    if abs(y) >= abs(x):
+        return 0 if y < 0 else 180
+    return 90 if x < 0 else 270
+
+
+def run(*command):
+    return subprocess.check_output(command, text=True, timeout=6)
+
+
+def internal_monitor():
+    monitors = json.loads(run("hyprctl", "-j", "monitors"))
+    return next((monitor for monitor in monitors if monitor["name"].startswith(("eDP-", "LVDS-", "DSI-"))), None)
+
+
+def sync_touch(transform):
+    config = json.loads(run("hyprctl", "-j", "getoption", "input:touchdevice:transform"))
+    if config.get("int") == transform:
+        return
+    result = run("hyprctl", "eval", f"hl.config({{input={{touchdevice={{transform={transform}}}}}}})")
+    if result.strip() != "ok":
+        raise RuntimeError(result.strip())
+
+
+def watch():
+    sensor = next((device for device in Path("/sys/bus/iio/devices").glob("iio:device*")
+                   if (device / "in_accel_x_raw").is_file()), None)
+    if sensor is None:
+        raise RuntimeError("No readable display accelerometer found")
+
+    last_candidate = None
+    samples = 0
+    last_applied = None
+    while True:
+        candidate = screen_rotation(*read_acceleration(sensor))
+        samples = samples + 1 if candidate == last_candidate else 1
+        last_candidate = candidate
+        monitor = internal_monitor() if samples == 3 or samples % 12 == 0 else None
+        if monitor:
+            if candidate is not None and candidate != last_applied:
+                if monitor["transform"] != candidate // 90:
+                    run("omarchy", "hyprland", "monitor", "rotate", "--monitor", monitor["name"], str(candidate))
+                last_applied = candidate
+                sync_touch(candidate // 90)
+            else:
+                sync_touch(monitor["transform"])
+        time.sleep(0.35)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--align-touch"]:
+        time.sleep(0.15)
+        monitor = internal_monitor()
+        if monitor:
+            sync_touch(monitor["transform"])
+    elif len(sys.argv) == 4 and sys.argv[1] == "--manual":
+        output, degrees = sys.argv[2:]
+        if degrees not in ("0", "90", "180", "270"):
+            sys.exit("Expected one of 0, 90, 180 or 270")
+        run("systemctl", "--user", "disable", "--now", "omarchy-auto-rotate.service")
+        run("omarchy", "hyprland", "monitor", "rotate", "--monitor", output, degrees)
+        monitor = internal_monitor()
+        if monitor and monitor["name"] == output:
+            sync_touch(int(degrees) // 90)
+    else:
+        watch()

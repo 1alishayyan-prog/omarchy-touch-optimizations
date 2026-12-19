@@ -1,0 +1,8 @@
+{
+  "autoRotate": "Auto Rotate",
+  "colorTemperature": "Color temperature",
+  "temperatureDefault": "Default",
+  "temperatureKelvin": "%1 K",
+  "temperatureFailed": "Could not apply",
+  "saverTitle": "Screensaver"
+}

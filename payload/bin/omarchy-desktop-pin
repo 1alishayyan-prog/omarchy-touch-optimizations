@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+import fcntl
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+if len(sys.argv) != 3 or sys.argv[1] not in ("add", "remove"):
+    sys.exit("Usage: omarchy-desktop-pin add|remove DESKTOP_ID")
+
+action, desktop_id = sys.argv[1:]
+if not desktop_id or "/" in desktop_id or any(ord(char) < 32 for char in desktop_id):
+    sys.exit("Invalid desktop ID")
+
+config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "omarchy"
+config.mkdir(parents=True, exist_ok=True)
+path = config / "desktop-launchers.json"
+with (config / ".desktop-launchers.lock").open("a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    pins = json.loads(path.read_text()) if path.exists() else []
+    if action == "add" and desktop_id not in pins:
+        pins.append(desktop_id)
+    elif action == "remove":
+        pins = [pin for pin in pins if pin != desktop_id]
+    with tempfile.NamedTemporaryFile(dir=config, mode="w", delete=False) as temporary:
+        json.dump(pins, temporary, ensure_ascii=False, indent=2)
+        temporary.write("\n")
+    os.replace(temporary.name, path)

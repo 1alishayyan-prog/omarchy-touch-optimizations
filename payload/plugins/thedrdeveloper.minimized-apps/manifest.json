@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "thedrdeveloper.minimized-apps",
+  "name": "Minimized Apps",
+  "version": "1.0.0",
+  "author": "thedrdeveloper",
+  "description": "Restore minimized windows from the top bar",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Minimized apps",
+    "description": "Touch-friendly buttons for minimized windows",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "centerBegin"
+  }
+}

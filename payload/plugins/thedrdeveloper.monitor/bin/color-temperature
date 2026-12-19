@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${1:-} == status ]]; then
+  if [[ $(hyprctl hyprsunset identity get 2>/dev/null) == false ]]; then
+    hyprctl hyprsunset temperature
+  else
+    echo 6500
+  fi
+  exit
+fi
+
+kelvin=${1:-}
+[[ $kelvin =~ ^[0-9]{4,5}$ ]] && (( kelvin >= 3500 && kelvin <= 10000 )) || exit 2
+
+if ! omarchy-runs-hyprsunset; then
+  [[ $kelvin != 6500 ]] || exit 0
+  setsid uwsm-app -- hyprsunset --identity </dev/null >/dev/null 2>&1 &
+fi
+
+for attempt in {1..20}; do
+  if [[ $(hyprctl hyprsunset temperature "$kelvin" 2>/dev/null) == ok ]]; then
+    if [[ $kelvin != 6500 ]] || [[ $(hyprctl hyprsunset identity 2>/dev/null) == ok ]]; then
+      omarchy-shell -q nightlight refresh || true
+      exit 0
+    fi
+  fi
+  sleep 0.15
+done
+exit 1

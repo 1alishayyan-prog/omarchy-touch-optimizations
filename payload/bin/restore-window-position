@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+window=$(hyprctl activewindow -j)
+address=$(jq -r '.address // empty' <<<"$window")
+monitor_id=$(jq -r '.monitor // empty' <<<"$window")
+floating=$(jq -r '.floating // false' <<<"$window")
+[[ $address =~ ^0x[0-9a-fA-F]+$ && $monitor_id =~ ^[0-9]+$ && $floating == true ]] || exit 0
+
+read -r x y width height < <(hyprctl -j monitors | jq -r --argjson id "$monitor_id" '
+  .[] | select(.id == $id) |
+  (.scale // 1) as $scale |
+  (.reserved // [0,0,0,0]) as $r |
+  (56) as $titlebar |
+  ((.width / $scale) | floor) as $w |
+  ((.height / $scale) | floor) as $h |
+  (.x + $r[0] + 16) as $left |
+  (.y + $r[1] + 16) as $frame_top |
+  (($w - $r[0] - $r[2] - 32) as $area_w |
+    ($h - $r[1] - $r[3] - 32) as $area_h |
+    ($area_w * 0.84 | floor) as $win_w |
+    (($area_h - $titlebar) * 0.84 | floor) as $win_h |
+    ($titlebar + $win_h) as $frame_h |
+    [($left + ($area_w - $win_w) / 2 | floor),
+     ($frame_top + ($area_h - $frame_h) / 2 + $titlebar | floor), $win_w, $win_h]) |
+  @tsv
+')
+[[ $x =~ ^[0-9]+$ && $y =~ ^[0-9]+$ && $width =~ ^[0-9]+$ && $height =~ ^[0-9]+$ ]] || exit 1
+
+hyprctl dispatch "hl.dsp.window.resize({ x = $width, y = $height, relative = false, window = \"address:$address\" })" >/dev/null
+hyprctl dispatch "hl.dsp.window.move({ x = $x, y = $y, relative = false, window = \"address:$address\" })" >/dev/null
+hyprctl dispatch "hl.dsp.focus({ window = \"address:$address\" })" >/dev/null

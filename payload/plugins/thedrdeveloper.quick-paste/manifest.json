@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"thedrdeveloper.quick-paste","name":"Quick Paste","version":"1.0.0","author":"thedrdeveloper","description":"Paste recent text copies","kinds":["overlay"],"entryPoints":{"overlay":"QuickPaste.qml"}}

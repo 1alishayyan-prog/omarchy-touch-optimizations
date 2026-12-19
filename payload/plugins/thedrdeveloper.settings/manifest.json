@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "thedrdeveloper.settings",
+  "name": "Settings",
+  "version": "1.0.0",
+  "author": "thedrdeveloper",
+  "description": "Settings",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Settings",
+    "description": "Settings",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}

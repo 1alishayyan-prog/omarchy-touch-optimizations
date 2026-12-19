@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+action=${1:?}
+address=${2:-}
+state="${XDG_RUNTIME_DIR:?}/touch-window-shelf-${HYPRLAND_INSTANCE_SIGNATURE:?}"
+mkdir -p "$state"
+exec 9>"$state/lock"
+flock 9
+clients=$(hyprctl -j clients)
+
+latest() {
+  local shelf=$1 candidate
+  if [[ -f $state/$shelf ]]; then
+    while read -r candidate; do
+      if jq -e --arg a "$candidate" --arg s "special:$shelf" 'any(.[]; .address == $a and .workspace.name == $s)' <<<"$clients" >/dev/null; then
+        printf '%s\n' "$candidate"
+        return
+      fi
+    done < "$state/$shelf"
+  fi
+  jq -r --arg s "special:$shelf" 'first(.[] | select(.workspace.name == $s)) | .address // empty' <<<"$clients"
+}
+
+dispatch() {
+  local result
+  result=$(hyprctl dispatch "$1")
+  [[ $result == ok ]] || { printf '%s\n' "$result" >&2; return 1; }
+}
+
+remember() {
+  local shelf=$1
+  {
+    printf '%s\n' "$address"
+    [[ ! -f $state/$shelf ]] || cat "$state/$shelf"
+  } | awk '!seen[$0]++' > "$state/$shelf.new"
+  mv "$state/$shelf.new" "$state/$shelf"
+}
+
+case $action in
+  minimize|park)
+    [[ -n $address ]] || address=$(hyprctl -j activewindow | jq -r '.address // empty')
+    ;;
+  restore) [[ -n $address ]] || address=$(latest minimized) ;;
+  retrieve) address=$(latest touch-scratchpad) ;;
+  *) exit 2 ;;
+esac
+[[ $address =~ ^0x[0-9a-fA-F]+$ ]] || exit 0
+client=$(jq -c --arg a "$address" 'first(.[] | select(.address == $a)) // empty' <<<"$clients")
+[[ -n $client ]] || exit 0
+target="window = \"address:$address\""
+workspace=$(jq -r '.workspace.name' <<<"$client")
+
+case $action in
+  minimize)
+    [[ $workspace != special:* ]] || exit 0
+    omarchy-hyprland-window-minimize "$address"
+    remember minimized
+    ;;
+  park)
+    [[ $workspace != special:* ]] || exit 0
+    dispatch "hl.dsp.window.move({ workspace = \"special:touch-scratchpad\", follow = false, $target })"
+    remember touch-scratchpad
+    ;;
+  restore|retrieve)
+    destination=$(hyprctl -j activeworkspace | jq -r '.id')
+    if [[ $action == restore ]]; then
+      [[ $workspace == special:minimized ]] || exit 0
+    else
+      [[ $workspace == special:touch-scratchpad ]] || exit 0
+    fi
+    [[ $destination =~ ^[1-9][0-9]*$ ]] || exit 0
+    dispatch "hl.dsp.window.move({ workspace = \"$destination\", follow = false, $target })"
+    dispatch "hl.dsp.focus({ workspace = \"$destination\" })"
+    dispatch "hl.dsp.focus({ $target })"
+    dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", $target })"
+    ;;
+esac
