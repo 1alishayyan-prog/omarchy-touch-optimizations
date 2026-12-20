@@ -1,5 +1,6 @@
 {
   "edgeKeyboard": true,
+  "floatingKeyboardHandle": true,
   "edgeDock": true,
   "longPressTools": true,
   "longPressPaste": true,

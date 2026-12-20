@@ -49,7 +49,7 @@ All recommended modules are enabled by default in the GUI installer; **Passwordl
 * **4 Instant Keyboard Layouts:** Switch live between **Full** (bottom-docked), **Float Left** (62% compact rounded), **Float Right**, and **Above** (top-floating) from the bar toggle.
 * **Automatic Window Dodging (`watch-onscreen-keyboard` & `onscreen-keyboard-window-transition`):** Watches Hyprland layer events so active windows shift smoothly out of the way when the keyboard opens and restore when it closes.
 * **Polkit Password Prompt Auto-Show:** Automatically reveals the on-screen keyboard whenever an `omarchy-polkit` authorization dialog pops up and hides it once dismissed.
-* **Bottom-Corner Edge Trigger:** Swipe up from the bottom-left or bottom-right corner at any time to toggle the keyboard.
+* **Full Bottom-Edge Trigger:** Swipe up from anywhere along the bottom edge of the active screen to show or hide the keyboard.
 
 ### 3. Custom Bar Toggles & Touch-Tuned Panels (`thedrdeveloper.*`)
 * **Touch Gestures Toggle (`thedrdeveloper.gestures`):** Interactive popup card listing all 12 gestures with live switches, active count badge, Reset Defaults, and quick `input.lua` editor access.
@@ -80,8 +80,8 @@ Every gesture can be toggled live from the **Touch Gestures (`󰟸`)** widget in
 
 | Gesture | Action |
 | :--- | :--- |
-| **Bottom Corners Swipe Up** | Toggle On-Screen Keyboard |
-| **Bottom Center Swipe Up** | Reveal Favorites Dock |
+| **Bottom Edge Swipe Up** | Show / Hide On-Screen Keyboard |
+| **Bottom Center Swipe Up** | Reveal Favorites Dock (when keyboard edge swipe is off) |
 | **1F Double-Tap (Terminal)** | Instant paste latest clipboard into terminal (`omarchy-touch-terminal-paste`) |
 | **1F Long-Press + Drag** | Select text & auto-copy on release |
 | **1F Long-Press Hold** | Open Quick Paste clipboard menu |

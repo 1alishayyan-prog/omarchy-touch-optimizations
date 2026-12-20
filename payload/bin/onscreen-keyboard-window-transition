@@ -7,11 +7,12 @@ mkdir -p "$(dirname "$state_file")"
 
 # Snapped windows use the same placement for gestures and keyboard changes.
 sleep 0.08
-"$HOME/.local/bin/snap-window-half" reflow
+timeout 3 "$HOME/.local/bin/snap-window-half" reflow || true
 
 if [[ $action == show ]]; then
   [[ ! -s $state_file ]] || exit 0
-  active=$(hyprctl activewindow -j)
+  active=$(timeout 2 hyprctl activewindow -j 2>/dev/null || true)
+  [[ -n $active ]] || exit 0
   address=$(jq -r '.address // empty' <<<"$active")
   monitor_id=$(jq -r '.monitor // empty' <<<"$active")
   if jq -e 'any(.tags[]?; startswith("touch-snap-"))' <<<"$active" >/dev/null; then

@@ -23,8 +23,8 @@ GESTURE_SECTIONS = [
     (
         "Edge Swipes",
         [
-            ("⤒ Bottom Corners Up", "Toggle On-Screen Keyboard", "Swipe up from the bottom-left or bottom-right corner."),
-            ("⤒ Bottom Center Up", "Reveal Favorites Dock", "Swipe up from the middle of the bottom edge."),
+            ("⤒ Bottom Edge Up", "Show / Hide On-Screen Keyboard", "Swipe up from anywhere along the bottom edge of the active screen."),
+            ("⤒ Bottom Center Up", "Reveal Favorites Dock", "Swipe up from the middle of the bottom edge (when keyboard swipe is off)."),
         ],
     ),
     (

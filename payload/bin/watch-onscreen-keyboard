@@ -16,18 +16,18 @@ while true; do
   while IFS= read -r event; do
     case "$event" in
       openlayer\>\>omarchy-polkit)
-        if ! hyprctl -j layers | jq -e 'any(.. | objects; .namespace? == "wvkbd")' >/dev/null; then
-          if "$HOME/.local/bin/toggle-onscreen-keyboard" show; then opened_for_auth=true; fi
+        if ! timeout 2 hyprctl -j layers 2>/dev/null | jq -e 'any(.. | objects; .namespace? == "wvkbd")' >/dev/null 2>&1; then
+          if timeout 3 "$HOME/.local/bin/toggle-onscreen-keyboard" show; then opened_for_auth=true; fi
         fi
         ;;
       closelayer\>\>omarchy-polkit)
         if "$opened_for_auth"; then
           opened_for_auth=false
-          "$HOME/.local/bin/toggle-onscreen-keyboard" hide
+          timeout 3 "$HOME/.local/bin/toggle-onscreen-keyboard" hide || true
         fi
         ;;
-      openlayer\>\>wvkbd) "$HOME/.local/bin/onscreen-keyboard-window-transition" show ;;
-      closelayer\>\>wvkbd) "$HOME/.local/bin/onscreen-keyboard-window-transition" hide ;;
+      openlayer\>\>wvkbd) timeout 3 "$HOME/.local/bin/onscreen-keyboard-window-transition" show || true ;;
+      closelayer\>\>wvkbd) timeout 3 "$HOME/.local/bin/onscreen-keyboard-window-transition" hide || true ;;
     esac
   done < <(socat -u "UNIX-CONNECT:$socket" - 9>&-)
   sleep 1

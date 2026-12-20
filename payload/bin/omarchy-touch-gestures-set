@@ -6,6 +6,7 @@ import sys
 
 DEFAULTS = {
     "edgeKeyboard": True,
+    "floatingKeyboardHandle": True,
     "edgeDock": True,
     "longPressTools": True,
     "longPressPaste": True,

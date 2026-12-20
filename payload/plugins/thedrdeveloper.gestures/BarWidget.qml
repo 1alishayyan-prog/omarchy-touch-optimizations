@@ -12,8 +12,8 @@ BarWidget {
   implicitHeight: button.implicitHeight
   property bool optionsOpen: false
   readonly property string localBin: Quickshell.env("HOME") + "/.local/bin/"
-  readonly property color fg: root.bar ? root.bar.barForeground : Commons.Color.foreground
-  readonly property color bg: root.bar ? root.bar.barBackground : Commons.Color.background
+  readonly property color fg: (root.bar && root.bar.barForeground) ? root.bar.barForeground : Commons.Color.foreground
+  readonly property color bg: (root.bar && root.bar.barBackground) ? root.bar.barBackground : Commons.Color.background
 
   property var states: ({
     edgeKeyboard: true,
@@ -41,8 +41,8 @@ BarWidget {
     { key: "twoFingerMinimize",    badge: "2F ↑/↓", title: "Minimize / Restore",  desc: "Up = minimize · Down = restore here" },
     { key: "twoFingerPaste",       badge: "2F Tap", title: "Quick paste",         desc: "Paste latest text or image" },
     { key: "longPressTools",       badge: "1F Hold",title: "Long-press tools",    desc: "Hold = paste menu · Drag = select" },
-    { key: "edgeKeyboard",         badge: "⤒ Edge", title: "On-screen keyboard",  desc: "Swipe up from bottom corners" },
-    { key: "edgeDock",             badge: "⤒ Mid",  title: "Reveal dock",         desc: "Swipe up from bottom center" }
+    { key: "edgeKeyboard",         badge: "⤒ Edge", title: "On-screen keyboard",  desc: "Swipe up anywhere on bottom edge" },
+    { key: "edgeDock",             badge: "⤒ Mid",  title: "Reveal dock",         desc: "Bottom center (when keyboard swipe off)" }
   ]
 
   readonly property int activeCount: {

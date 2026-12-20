@@ -13,16 +13,19 @@ BarWidget {
   property bool optionsOpen: false
   property bool pasteControlsExpanded: false
   readonly property string localBin: Quickshell.env("HOME") + "/.local/bin/"
-  readonly property color fg: root.bar ? root.bar.barForeground : Commons.Color.foreground
-  readonly property color bg: root.bar ? root.bar.barBackground : Commons.Color.background
+  readonly property color fg: (root.bar && root.bar.barForeground) ? root.bar.barForeground : Commons.Color.foreground
+  readonly property color bg: (root.bar && root.bar.barBackground) ? root.bar.barBackground : Commons.Color.background
 
   property var pasteStates: ({
+    floatingKeyboardHandle: true,
     terminalDoubleTapPaste: true,
     terminalTwoFingerPaste: true,
     twoFingerPaste: false,
     longPressPaste: true,
     longPressDragCopy: true
   })
+
+  readonly property bool floatingHandleEnabled: root.pasteStates.floatingKeyboardHandle !== false
 
   readonly property var pasteModes: [
     { key: "terminalDoubleTapPaste", badge: "1F ×2",   title: "Double-Tap (Terminal)",   desc: "Double-tap inside terminals to paste" },
@@ -72,6 +75,11 @@ BarWidget {
   function runOption(command) {
     optionsOpen = false
     Util.execArgv(command)
+  }
+
+  KeyboardHandle {
+    screen: root.QsWindow.window ? root.QsWindow.window.screen : null
+    enabled: root.floatingHandleEnabled
   }
 
   WidgetButton {
@@ -132,6 +140,69 @@ BarWidget {
         label: strings.t("showHide")
         prominent: true
         onTriggered: root.runOption([root.localBin + "toggle-onscreen-keyboard"])
+      }
+
+      // Floating bottom-center toggle switch
+      Rectangle {
+        width: parent.width
+        height: Style.space(42)
+        radius: Style.space(10)
+        color: handleRowTap.pressed
+          ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.16)
+          : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, root.floatingHandleEnabled ? 0.08 : 0.03)
+        border.width: 1
+        border.color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, root.floatingHandleEnabled ? 0.22 : 0.10)
+
+        Row {
+          anchors.left: parent.left
+          anchors.leftMargin: Style.space(10)
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(8)
+          Text {
+            text: "󰅃"
+            color: root.fg
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body + 1
+            anchors.verticalCenter: parent.verticalCenter
+          }
+          Text {
+            text: strings.t("floatingHandle")
+            textFormat: Text.PlainText
+            color: root.fg
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body - 1
+            font.bold: true
+            anchors.verticalCenter: parent.verticalCenter
+          }
+        }
+
+        Rectangle {
+          anchors.right: parent.right
+          anchors.rightMargin: Style.space(10)
+          anchors.verticalCenter: parent.verticalCenter
+          width: Style.space(38)
+          height: Style.space(22)
+          radius: height / 2
+          color: root.floatingHandleEnabled
+            ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.85)
+            : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.18)
+
+          Rectangle {
+            width: Style.space(16)
+            height: Style.space(16)
+            radius: width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            x: root.floatingHandleEnabled ? (parent.width - width - Style.space(3)) : Style.space(3)
+            color: root.floatingHandleEnabled ? root.bg : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.7)
+            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+          }
+        }
+
+        TapHandler {
+          id: handleRowTap
+          gesturePolicy: TapHandler.DragThreshold
+          onTapped: root.togglePasteMode("floatingKeyboardHandle")
+        }
       }
 
       // Section label

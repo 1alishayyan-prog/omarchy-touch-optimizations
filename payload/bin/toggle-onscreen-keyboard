@@ -2,7 +2,7 @@
 set -euo pipefail
 
 exec 9>"${XDG_RUNTIME_DIR:?}/omarchy-onscreen-keyboard-toggle.lock"
-flock 9
+flock -w 2 9 || exit 0
 action=${1:-toggle}
 case "$action" in
   toggle|show|hide) ;;
@@ -23,7 +23,7 @@ if [[ -z $keyboard_pid ]]; then
   exit
 fi
 
-if hyprctl -j layers | jq -e 'any(.. | objects; .namespace? == "wvkbd")' >/dev/null; then
+if timeout 2 hyprctl -j layers 2>/dev/null | jq -e 'any(.. | objects; .namespace? == "wvkbd")' >/dev/null 2>&1; then
   [[ $action == show ]] || kill -USR1 "$keyboard_pid"
 else
   [[ $action == hide ]] || kill -USR2 "$keyboard_pid"

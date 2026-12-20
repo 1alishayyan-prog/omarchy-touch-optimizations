@@ -62,7 +62,7 @@
 -- o.window("com.mitchellh.ghostty", { scroll_touchpad = 0.2 })
 
 -- Touchscreen gestures. Hyprland's native edge swipe changes workspaces;
--- Hyprgrass adds multi-finger and bottom-corner actions for the touchscreen.
+-- Hyprgrass adds multi-finger and bottom-edge actions for the touchscreen.
 hl.config({
   gestures = {
     workspace_swipe_touch = true,
@@ -79,8 +79,8 @@ hl.config({
   },
   plugin = {
     hyprgrass = {
-      sensitivity = 2.5,
-      edge_margin = 24,
+      sensitivity = 4.0,
+      edge_margin = 44,
       hold_touches = true,
       hold_touches_delay = 40,
       resize_on_border_long_press = true,
@@ -297,12 +297,14 @@ if hl.plugin.hyprgrass then
       pattern = { kind = "edge", origin = "down", direction = "up" },
       action = {
         start = function(event)
-          local monitor = hl.get_active_monitor()
-          local position = (event.pos.x - (monitor and monitor.x or 0)) / event.monitor.width
-          if gestures_enabled.edgeKeyboard and (position < 0.18 or position > 0.82) then
+          if gestures_enabled.edgeKeyboard then
             hl.exec_cmd(local_bin .. "toggle-onscreen-keyboard")
-          elseif gestures_enabled.edgeDock and position >= 0.35 and position <= 0.65 then
-            hl.exec_cmd("omarchy-shell omarchy.dock revealFavorites")
+          elseif gestures_enabled.edgeDock then
+            local monitor = hl.get_active_monitor()
+            local position = (event.pos.x - (monitor and monitor.x or 0)) / event.monitor.width
+            if position >= 0.35 and position <= 0.65 then
+              hl.exec_cmd("omarchy-shell omarchy.dock revealFavorites")
+            end
           end
         end,
       },
