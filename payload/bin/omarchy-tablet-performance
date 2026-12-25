@@ -25,14 +25,139 @@ def readings(pattern):
     return [value for path in glob.glob(pattern) if (value := number(path)) is not None]
 
 
-def cpu_temperature():
-    for name in Path("/sys/class/hwmon").glob("*/name"):
-        if name.read_text().strip() == "coretemp":
-            for label in name.parent.glob("temp*_label"):
-                if label.read_text().strip().startswith("Package"):
-                    value = number(label.with_name(label.name.replace("_label", "_input")))
-                    return value / 1000 if value is not None else None
-    return None
+def valid_temp(raw_millideg):
+    if raw_millideg is None:
+        return None
+    deg = raw_millideg / 1000.0
+    if deg < 5.0 or deg > 125.0:
+        return None
+    return deg
+
+
+def read_thermal_zones():
+    zones = {}
+    for z in sorted(Path("/sys/class/thermal").glob("thermal_zone*")):
+        try:
+            ztype = (z / "type").read_text().strip()
+        except OSError:
+            continue
+        val = valid_temp(number(z / "temp"))
+        if val is not None:
+            zones[ztype] = val
+    return zones
+
+
+def read_hwmon_temps():
+    by_name = {}
+    for name_path in sorted(Path("/sys/class/hwmon").glob("*/name")):
+        try:
+            hname = name_path.read_text().strip()
+        except OSError:
+            continue
+        entries = by_name.setdefault(hname, {})
+        for inp in sorted(name_path.parent.glob("temp*_input")):
+            val = valid_temp(number(inp))
+            if val is None:
+                continue
+            lbl_path = inp.with_name(inp.name.replace("_input", "_label"))
+            try:
+                lbl = lbl_path.read_text().strip() if lbl_path.exists() else inp.stem.replace("_input", "")
+            except OSError:
+                lbl = inp.stem.replace("_input", "")
+            entries[lbl] = val
+    return by_name
+
+
+def collect_temperatures():
+    hw = read_hwmon_temps()
+    tz = read_thermal_zones()
+
+    # CPU package & per-core temps
+    cpu_pkg = None
+    core_temps = []
+    for hname in ("coretemp", "k10temp", "zenpower"):
+        if hname in hw:
+            for lbl, val in hw[hname].items():
+                if lbl.startswith(("Package", "Tctl", "Tdie")):
+                    cpu_pkg = val
+                elif lbl.startswith("Core"):
+                    core_temps.append(round(val))
+            if cpu_pkg is None and hw[hname]:
+                cpu_pkg = max(hw[hname].values())
+            break
+    if cpu_pkg is None:
+        cpu_pkg = tz.get("x86_pkg_temp") or tz.get("CPUP")
+
+    # GPU temp (if separate GPU sensor exists)
+    gpu_temp = None
+    for hname in ("amdgpu", "nouveau", "i915", "xe"):
+        if hname in hw and hw[hname]:
+            gpu_temp = next(iter(hw[hname].values()))
+            break
+    if gpu_temp is None and "thinkpad" in hw and "GPU" in hw["thinkpad"]:
+        gpu_temp = hw["thinkpad"]["GPU"]
+
+    # NVMe / SSD
+    ssd_temp = None
+    if "nvme" in hw:
+        ssd_temp = hw["nvme"].get("Composite") or (max(hw["nvme"].values()) if hw["nvme"] else None)
+    if ssd_temp is None:
+        ssd_temp = tz.get("SSD0")
+
+    # Wi-Fi
+    wifi_temp = None
+    for hname, vals in hw.items():
+        if hname.startswith("iwlwifi") and vals:
+            wifi_temp = next(iter(vals.values()))
+            break
+    if wifi_temp is None:
+        wifi_temp = tz.get("WLAN")
+
+    # Chipset / PCH
+    pch_temp = None
+    for hname, vals in hw.items():
+        if hname.startswith("pch") and vals:
+            pch_temp = next(iter(vals.values()))
+            break
+    if pch_temp is None:
+        pch_temp = tz.get("PCH")
+
+    # Memory / RAM
+    mem_temp = tz.get("MEM")
+    if mem_temp is None:
+        for hname in ("spd5118", "jc42"):
+            if hname in hw and hw[hname]:
+                mem_temp = max(hw[hname].values())
+                break
+
+    # Charger / Power circuitry
+    charger_temp = tz.get("CHRG")
+
+    # Chassis / ACPI board
+    chassis_temp = None
+    if "acpitz" in hw and hw["acpitz"]:
+        chassis_temp = next(iter(hw["acpitz"].values()))
+    if chassis_temp is None:
+        chassis_temp = tz.get("acpitz")
+
+    sensors = []
+    for key, label, val in (
+        ("chassis", "Chassis", chassis_temp),
+        ("pch", "Chipset", pch_temp),
+        ("wifi", "Wi-Fi", wifi_temp),
+        ("mem", "Memory", mem_temp),
+        ("charger", "Charger", charger_temp),
+        ("ssd", "SSD", ssd_temp),
+    ):
+        if val is not None:
+            sensors.append({"id": key, "label": label, "temp": round(val)})
+
+    return {
+        "cpuTemp": round(cpu_pkg) if cpu_pkg is not None else None,
+        "gpuTemp": round(gpu_temp) if gpu_temp is not None else None,
+        "coreTemps": core_temps,
+        "sensors": sensors,
+    }
 
 
 def memory():
@@ -89,17 +214,20 @@ def watch():
         elapsed = now - then
         used, ram_total = memory()
         clocks = readings("/sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq")
-        temp = cpu_temperature()
+        temps = collect_temperatures()
         data = {
             "ramUsed": round(used, 1), "ramTotal": round(ram_total, 1),
             "cpu": percentage(100 * (1 - (idle - old_idle) / max(1, total - old_total))),
             "cpuSpeed": round(max(clocks) / 1000000, 2) if clocks else None,
-            "cpuTemp": round(temp) if temp is not None else None,
+            "cpuTemp": temps["cpuTemp"],
+            "coreTemps": temps["coreTemps"],
             "cpuThrottle": throttle is not None and old_throttle is not None and throttle > old_throttle,
             "cpuThrottleAvailable": throttle is not None,
             "gpuSpeed": number(GT / "rps_act_freq_mhz") if GT else None,
+            "gpuTemp": temps["gpuTemp"],
             "gpu": percentage((busy - old_busy) / (elapsed * 10000000)) if busy is not None and old_busy is not None else None,
-            "gpuAwake": percentage(100 * (1 - (gpu_idle - old_gpu_idle) / (elapsed * 1000))) if gpu_idle is not None and old_gpu_idle is not None and gpu_idle >= old_gpu_idle else None
+            "gpuAwake": percentage(100 * (1 - (gpu_idle - old_gpu_idle) / (elapsed * 1000))) if gpu_idle is not None and old_gpu_idle is not None and gpu_idle >= old_gpu_idle else None,
+            "sensors": temps["sensors"]
         }
         print(json.dumps(data), flush=True)
         previous = current

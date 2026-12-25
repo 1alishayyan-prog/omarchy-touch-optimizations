@@ -37,3 +37,6 @@ o.rebind("XF86Display", "Toggle scrolling/floating layout", (os.getenv("HOME") o
 o.rebind("SUPER + M", "Minimize window to the top bar", (os.getenv("HOME") or "") .. "/.local/bin/touch-window-shelf minimize")
 
 o.bind("SUPER + ALT + V", "Paste from recent clipboard", "omarchy-shell shell summon thedrdeveloper.quick-paste")
+
+-- Sleep cleanly on power button press (replaces Power Menu and debounces wake presses).
+o.rebind("XF86PowerOff", "Suspend tablet", (os.getenv("HOME") or "") .. "/.local/bin/omarchy-tablet-power-button", { locked = true })

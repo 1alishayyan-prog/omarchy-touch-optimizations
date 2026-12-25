@@ -525,7 +525,8 @@ Panel {
                 (root.metrics.gpu !== null ? localStrings.t("gpuBusy").arg(root.metrics.gpu)
                  : root.metrics.gpuAwake !== null ? localStrings.t("gpuAwake").arg(root.metrics.gpuAwake)
                  : localStrings.t("unknown")) +
-                (root.metrics.gpuSpeed !== null ? " · " + root.metrics.gpuSpeed + " MHz" : "")]
+                (root.metrics.gpuSpeed !== null ? " · " + root.metrics.gpuSpeed + " MHz" : "") +
+                (root.metrics.gpuTemp !== null && root.metrics.gpuTemp !== undefined ? " · " + root.metrics.gpuTemp + " °C" : "")]
             ] : [["", localStrings.t("awaiting")]]
             delegate: Row {
               required property var modelData
@@ -543,6 +544,55 @@ Panel {
                 textFormat: Text.PlainText
                 color: root.bar.foreground
                 font.pixelSize: Style.font.body
+              }
+            }
+          }
+          Row {
+            visible: root.metrics && root.metrics.coreTemps && root.metrics.coreTemps.length > 0
+            width: parent.width
+            Text {
+              width: parent.width * 0.25
+              text: localStrings.t("cores")
+              textFormat: Text.PlainText
+              color: root.bar.foreground
+              font.pixelSize: Style.font.caption
+            }
+            Text {
+              width: parent.width * 0.75
+              text: root.metrics && root.metrics.coreTemps ? root.metrics.coreTemps.join(" · ") + " °C" : ""
+              textFormat: Text.PlainText
+              color: root.metrics && root.metrics.coreTemps && Math.max.apply(null, root.metrics.coreTemps) >= 75
+                ? Color.urgent : root.bar.foreground
+              font.pixelSize: Style.font.caption
+            }
+          }
+          Grid {
+            visible: root.metrics && root.metrics.sensors && root.metrics.sensors.length > 0
+            width: parent.width
+            columns: 2
+            columnSpacing: Style.space(12)
+            rowSpacing: Style.space(4)
+            Repeater {
+              model: root.metrics && root.metrics.sensors ? root.metrics.sensors : []
+              delegate: Row {
+                required property var modelData
+                width: Math.floor((parent.width - Style.space(12)) / 2)
+                Text {
+                  width: parent.width * 0.56
+                  text: parent.modelData.label
+                  textFormat: Text.PlainText
+                  color: Qt.rgba(root.bar.foreground.r, root.bar.foreground.g, root.bar.foreground.b, 0.78)
+                  font.pixelSize: Style.font.caption
+                }
+                Text {
+                  width: parent.width * 0.44
+                  horizontalAlignment: Text.AlignRight
+                  text: parent.modelData.temp + " °C"
+                  textFormat: Text.PlainText
+                  color: parent.modelData.temp >= 70 ? Color.urgent : root.bar.foreground
+                  font.bold: parent.modelData.temp >= 70
+                  font.pixelSize: Style.font.caption
+                }
               }
             }
           }

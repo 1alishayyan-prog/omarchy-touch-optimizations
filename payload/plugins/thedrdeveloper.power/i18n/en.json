@@ -1,8 +1,10 @@
 {
   "performance": "Live performance",
+  "temperatures": "Temperatures",
   "ram": "RAM",
   "cpu": "CPU",
   "gpu": "GPU",
+  "cores": "Cores",
   "awaiting": "Sampling\u2026",
   "unknown": "Unavailable",
   "throttling": "CPU thermal throttling detected",

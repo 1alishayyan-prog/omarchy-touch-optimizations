@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Systemd sleep hook for tablet I2C HID touchscreens (e.g. Wacom WCOM511A on i2c_designware.1)
+# and power-button wake debounce.
+#
+# 1. Before suspend: unbind i2c_hid_acpi devices cleanly so i2c_hid_acpi does not
+#    race with i2c_designware during s2idle suspend/resume and time out (-110).
+# 2. After resume: record monotonic resume timestamp for power-button wake debounce,
+#    then rebind i2c_hid_acpi devices (recovering i2c_designware if needed).
+
+STATE_FILE="/run/omarchy-tablet-i2c-hid-devices"
+RESUME_FILE="/run/omarchy-tablet-last-resume"
+I2C_HID_DRIVER="/sys/bus/i2c/drivers/i2c_hid_acpi"
+DW_DRIVER="/sys/bus/platform/drivers/i2c_designware"
+
+record_resume_time() {
+  awk '{print $1}' /proc/uptime > "$RESUME_FILE" 2>/dev/null || true
+  chmod 0644 "$RESUME_FILE" 2>/dev/null || true
+}
+
+unbind_i2c_hid() {
+  : > "$STATE_FILE"
+  [[ -d "$I2C_HID_DRIVER" ]] || return 0
+  shopt -s nullglob
+  for devpath in "$I2C_HID_DRIVER"/i2c-*; do
+    dev=$(basename "$devpath")
+    printf '%s\n' "$dev" >> "$STATE_FILE"
+    printf '%s' "$dev" > "$I2C_HID_DRIVER/unbind" 2>/dev/null || true
+  done
+}
+
+rebind_device() {
+  local dev="$1"
+  [[ -e "$I2C_HID_DRIVER/$dev" ]] && return 0
+  printf '%s' "$dev" > "$I2C_HID_DRIVER/bind" 2>/dev/null || true
+  [[ -e "$I2C_HID_DRIVER/$dev" ]]
+}
+
+recover_designware_for_device() {
+  local dev="$1"
+  local devlink="/sys/bus/i2c/devices/$dev"
+  [[ -e "$devlink" ]] || return 0
+  local realpath_dev dw_dev
+  realpath_dev=$(readlink -f "$devlink" 2>/dev/null || true)
+  dw_dev=$(printf '%s\n' "$realpath_dev" | grep -oE 'i2c_designware\.[0-9]+' | head -n1 || true)
+  if [[ -n "$dw_dev" && -d "$DW_DRIVER/$dw_dev" ]]; then
+    printf '%s' "$dw_dev" > "$DW_DRIVER/unbind" 2>/dev/null || true
+    sleep 0.2
+    printf '%s' "$dw_dev" > "$DW_DRIVER/bind" 2>/dev/null || true
+    sleep 0.3
+  fi
+}
+
+rebind_i2c_hid() {
+  [[ -d "$I2C_HID_DRIVER" ]] || return 0
+  sleep 0.3
+
+  local devices=()
+  if [[ -s "$STATE_FILE" ]]; then
+    mapfile -t devices < "$STATE_FILE"
+  else
+    # Fallback: check for any unbound Wacom/I2C-HID devices
+    shopt -s nullglob
+    for devpath in /sys/bus/i2c/devices/i2c-WCOM*; do
+      devices+=("$(basename "$devpath")")
+    done
+  fi
+
+  for dev in "${devices[@]}"; do
+    [[ -n "$dev" ]] || continue
+    if ! rebind_device "$dev"; then
+      recover_designware_for_device "$dev"
+      rebind_device "$dev" || true
+    fi
+  done
+
+  rm -f "$STATE_FILE"
+}
+
+case "${1:-}" in
+  pre)
+    unbind_i2c_hid
+    ;;
+  post)
+    record_resume_time
+    rebind_i2c_hid
+    ;;
+esac
+
+exit 0

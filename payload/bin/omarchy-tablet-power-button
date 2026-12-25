@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Debounced power button sleep handler for tablet devices.
+# Prevents wake-up power button presses from immediately re-suspending
+# and replaces the default Power Menu binding on XF86PowerOff.
+
+COOLDOWN_SEC="3.5"
+RESUME_FILE="/run/omarchy-tablet-last-resume"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+TRIGGER_FILE="${RUNTIME_DIR}/omarchy-tablet-power-last-trigger"
+
+now_uptime() {
+  awk '{print $1}' /proc/uptime
+}
+
+within_cooldown() {
+  local file="$1"
+  local now="$2"
+  [[ -r "$file" ]] || return 1
+  local prev
+  prev=$(cat "$file" 2>/dev/null || true)
+  [[ "$prev" =~ ^[0-9]+(\.[0-9]+)?$ ]] || return 1
+  awk -v now="$now" -v prev="$prev" -v cd="$COOLDOWN_SEC" \
+    'BEGIN { exit !((now - prev) >= 0 && (now - prev) < cd) }'
+}
+
+# Ignore if logind is already preparing for sleep
+if command -v busctl >/dev/null 2>&1; then
+  if busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager PreparingForSleep 2>/dev/null | grep -q "true"; then
+    exit 0
+  fi
+fi
+
+NOW="$(now_uptime)"
+
+# Ignore wake-bounce power key events right after resume
+if within_cooldown "$RESUME_FILE" "$NOW"; then
+  exit 0
+fi
+
+# Ignore duplicate power key presses right after initiating suspend
+if within_cooldown "$TRIGGER_FILE" "$NOW"; then
+  exit 0
+fi
+
+mkdir -p "$RUNTIME_DIR"
+printf '%s\n' "$NOW" > "$TRIGGER_FILE"
+
+exec systemctl suspend

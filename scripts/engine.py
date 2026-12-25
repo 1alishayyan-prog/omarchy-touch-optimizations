@@ -37,6 +37,7 @@ GESTURE_BINS = [
     "touch-window-shelf",
     "omarchy-desktop-pin",
     "omarchy-tablet-performance",
+    "omarchy-tablet-power-button",
 ]
 
 KEYBOARD_BINS = [
